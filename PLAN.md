@@ -36,6 +36,9 @@ nothing new found. If it stops at a limit, the answer says that the evidence is 
 - **Passages, not just introductions.** The introduction of an article often lacks the fact needed, so the
   code picks the paragraphs that match the question and the search. The introduction of the
   best-fitting article is always included, because a matching paragraph deep inside can be out of date.
+- **The code guards the loop,** because small models slip. It keeps evidence within the model's memory with
+  a fair share for each search, asks once more when the model gives up early, and removes links and source
+  numbers that the model made up.
 - **Known gap:** Wikipedia's plain text leaves out tables and info boxes, so facts found only there are
   missed.
 - **Sources come from the search results,** never from the model.
@@ -55,7 +58,7 @@ search, evidence size, approval mode (`each`, `first`, `auto`) and local only.
 
 - [x] **1. Base:** package, settings, connection to `freeaiagent`, and `sdx-ws check`
 - [x] **2. Search:** Wikipedia, relevant passages, approval and the local log, and `sdx-ws search`
-- [ ] **3. Loop:** plan, search, reason, answer; `sdx-ws ask`, `--show-steps` and the Python API
+- [x] **3. Loop:** plan, search, reason, answer; `sdx-ws ask`, `--show-steps` and the Python API
 - [ ] **4. Hard cases:** broken or cut-off JSON, no results, offline, and fake instructions in web pages
 - [ ] **5. Comparison:** one search against the loop on 20 questions, for correctness and time. If the loop
       doesn't win, rethink it

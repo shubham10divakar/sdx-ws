@@ -27,6 +27,9 @@ class Settings:
     results: int = 3  # articles to read per search
     evidence_chars: int = 4000  # text to keep per search
     log_searches: bool = True
+    max_rounds: int = 4  # searches per question
+    time_limit: float = 180.0  # seconds; after this, no new search is started
+    context_tokens: int = 4096  # how much text the model can hold; Ollama's usual default
 
     def __post_init__(self):
         for f in fields(self):
@@ -52,6 +55,12 @@ class Settings:
             raise SettingsError("'results' must be from 1 to 10.")
         if not 1000 <= self.evidence_chars <= 100_000:
             raise SettingsError("'evidence_chars' must be from 1000 to 100000.")
+        if not 1 <= self.max_rounds <= 10:
+            raise SettingsError("'max_rounds' must be from 1 to 10.")
+        if not 0 < self.time_limit < float("inf"):
+            raise SettingsError("'time_limit' must be more than 0 seconds.")
+        if self.context_tokens < 2048:
+            raise SettingsError("'context_tokens' must be at least 2048.")
 
     @classmethod
     def load(cls, file: str | Path | None = None, **overrides: Any) -> "Settings":

@@ -7,6 +7,7 @@ from typing import Optional
 import typer
 
 from . import __version__
+from .agent import SearchAgent, Step
 from .config import Settings, SettingsError
 from .model import LocalModel, ModelError
 from .search import Searcher
@@ -41,6 +42,48 @@ def ask_in_terminal(words: str, site: str) -> str | None:
             return None
         if choice in ("e", "edit"):
             return typer.prompt("New search words")
+
+
+def _show_step(step: Step) -> None:
+    typer.echo(f"\nRound {step.round}: {step.query}")
+    typer.echo(f"  Found:   {', '.join(step.found) or 'nothing new'}")
+    if step.known:
+        typer.echo(f"  Known:   {step.known}")
+    if step.missing and not step.enough:
+        typer.echo(f"  Missing: {step.missing}")
+    typer.echo("  Enough to answer." if step.enough else "  Not enough yet.")
+
+
+@app.command()
+def ask(
+    question: str = typer.Argument(..., help="The question to research."),
+    show_steps: bool = typer.Option(False, "--show-steps", help="Show each round of the research."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Send searches without asking."),
+    rounds: Optional[int] = typer.Option(None, help="Most searches to do, 1 to 10."),
+    model: Optional[str] = typer.Option(None, help="Model to use, e.g. qwen2.5:7b."),
+    backend: Optional[str] = typer.Option(None, help="freeaiagent backend, e.g. ollama."),
+    language: Optional[str] = typer.Option(None, help="Wikipedia language, e.g. en or hi."),
+    config: Optional[Path] = typer.Option(None, help="Settings file to use."),
+):
+    """Research a question on Wikipedia and answer it with sources."""
+    try:
+        s = Settings.load(config, model=model, backend=backend, language=language,
+                          max_rounds=rounds, approval="auto" if yes else None)
+        typer.echo(f"Working with {s.model} on this computer. This can take a minute..."
+                   if s.local_only else f"Working with {s.model}. This can take a minute...")
+        with SearchAgent(s, ask=ask_in_terminal, on_step=_show_step if show_steps else None) as a:
+            answer = a.ask(question)
+    except (SettingsError, ModelError, SearchError, ValueError) as e:
+        typer.echo(f"Problem: {e}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"\n{answer.text}")
+    listed = answer.sources or answer.read
+    if listed:
+        typer.echo("\nSources:" if answer.sources else "\nArticles read, but not cited:")
+        for src in listed:
+            typer.echo(f"  [{src.number}] {src.title}  {src.url}")
+    if answer.stopped:
+        typer.echo(f"\nThis may be incomplete: {answer.stopped}.")
 
 
 @app.command()
