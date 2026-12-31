@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sdx-ws"
+version = "0.1.0.dev1"
+description = "Web research agent for open, local models: searches, reasons about what is missing, and answers with real sources"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Subham Divakar" }]
+keywords = ["agent", "web-search", "research", "local-llm", "ollama", "privacy"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Private :: Do Not Upload",
+]
+dependencies = ["freeaiagent>=1.4.0", "httpx2", "typer>=0.12.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+sdx-ws = "sdx_ws.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sdx_ws"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

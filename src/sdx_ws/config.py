@@ -1,0 +1,57 @@
+"""Settings: built-in defaults, then a TOML file, then explicit overrides."""
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any
+
+
+class SettingsError(ValueError):
+    """A setting is unknown or has a value that can't be used."""
+
+
+def default_file() -> Path:
+    return Path.home() / ".sdx-ws" / "config.toml"
+
+
+@dataclass(frozen=True)
+class Settings:
+    model: str = "qwen2.5:7b"
+    backend: str = "ollama"
+    local_only: bool = True
+    model_timeout: float = 180.0
+    start_server: bool = True
+    server_url: str = ""  # empty = find the running freeaiagent server
+
+    def __post_init__(self):
+        for f in fields(self):
+            value = getattr(self, f.name)
+            # bool is a kind of int in Python, so `true` must not pass as a number.
+            ok = (isinstance(value, (int, float)) and not isinstance(value, bool)
+                  if f.type is float else isinstance(value, f.type))
+            if not ok:
+                raise SettingsError(f"'{f.name}' must be a {f.type.__name__}, not {value!r}.")
+        for name in ("model", "backend"):
+            if not getattr(self, name).strip():
+                raise SettingsError(f"'{name}' can't be empty.")
+        if not 0 < self.model_timeout < float("inf"):
+            raise SettingsError("'model_timeout' must be more than 0 seconds.")
+
+    @classmethod
+    def load(cls, file: str | Path | None = None, **overrides: Any) -> "Settings":
+        """Read ``file``, or the default file if there is one, then apply overrides.
+
+        A settings file in the current folder is deliberately not picked up: a
+        downloaded project could otherwise switch local-only off.
+        """
+        path = Path(file) if file else default_file()
+        values: dict[str, Any] = {}
+        if file or path.is_file():
+            try:
+                values = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+                raise SettingsError(f"Can't read settings from {path}: {e}") from e
+        values |= {k: v for k, v in overrides.items() if v is not None}
+        unknown = sorted(set(values) - {f.name for f in fields(cls)})
+        if unknown:
+            raise SettingsError(f"Unknown setting: {', '.join(unknown)}.")
+        return cls(**values)

@@ -50,7 +50,7 @@ search, evidence size, approval mode (`each`, `first`, `auto`) and local only.
 
 ## Steps
 
-- [ ] **1. Base:** package, settings, connection to `freeaiagent`, and `sdx-ws check`
+- [x] **1. Base:** package, settings, connection to `freeaiagent`, and `sdx-ws check`
 - [ ] **2. Search:** Wikipedia, relevant passages, approval and the local log, and `sdx-ws search`
 - [ ] **3. Loop:** plan, search, reason, answer; `sdx-ws ask`, `--show-steps` and the Python API
 - [ ] **4. Hard cases:** broken or cut-off JSON, no results, offline, and fake instructions in web pages
