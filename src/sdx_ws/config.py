@@ -1,4 +1,5 @@
 """Settings: built-in defaults, then a TOML file, then explicit overrides."""
+import re
 import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -21,13 +22,20 @@ class Settings:
     model_timeout: float = 180.0
     start_server: bool = True
     server_url: str = ""  # empty = find the running freeaiagent server
+    language: str = "en"  # which Wikipedia to search
+    approval: str = "each"  # ask before: each search, the first one, or none (auto)
+    results: int = 3  # articles to read per search
+    evidence_chars: int = 4000  # text to keep per search
+    log_searches: bool = True
 
     def __post_init__(self):
         for f in fields(self):
             value = getattr(self, f.name)
             # bool is a kind of int in Python, so `true` must not pass as a number.
-            ok = (isinstance(value, (int, float)) and not isinstance(value, bool)
-                  if f.type is float else isinstance(value, f.type))
+            if f.type in (int, float):
+                ok = isinstance(value, (int, f.type)) and not isinstance(value, bool)
+            else:
+                ok = isinstance(value, f.type)
             if not ok:
                 raise SettingsError(f"'{f.name}' must be a {f.type.__name__}, not {value!r}.")
         for name in ("model", "backend"):
@@ -35,6 +43,15 @@ class Settings:
                 raise SettingsError(f"'{name}' can't be empty.")
         if not 0 < self.model_timeout < float("inf"):
             raise SettingsError("'model_timeout' must be more than 0 seconds.")
+        # The language becomes part of a web address, so nothing else may get in.
+        if not re.fullmatch(r"[a-z]{2,12}(-[a-z]{2,12})*", self.language):
+            raise SettingsError(f"'language' must be a Wikipedia code like en or hi, not {self.language!r}.")
+        if self.approval not in ("each", "first", "auto"):
+            raise SettingsError("'approval' must be each, first or auto.")
+        if not 1 <= self.results <= 10:
+            raise SettingsError("'results' must be from 1 to 10.")
+        if not 1000 <= self.evidence_chars <= 100_000:
+            raise SettingsError("'evidence_chars' must be from 1000 to 100000.")
 
     @classmethod
     def load(cls, file: str | Path | None = None, **overrides: Any) -> "Settings":

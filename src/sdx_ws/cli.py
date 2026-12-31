@@ -1,4 +1,5 @@
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Optional
@@ -8,6 +9,8 @@ import typer
 from . import __version__
 from .config import Settings, SettingsError
 from .model import LocalModel, ModelError
+from .search import Searcher
+from .wikipedia import SearchError
 
 app = typer.Typer(help="Web research agent for open, local models.", no_args_is_help=True,
                   pretty_exceptions_enable=False)
@@ -22,7 +25,48 @@ def _show_version(on: bool) -> None:
 @app.callback()
 def main(version: bool = typer.Option(False, "--version", callback=_show_version, is_eager=True,
                                       help="Show the version.")):
-    pass
+    # Article text can hold characters an older Windows terminal can't show.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
+
+def ask_in_terminal(words: str, site: str) -> str | None:
+    typer.echo(f'\nSend this search to {site}?\n  "{words}"')
+    while True:
+        choice = typer.prompt("[y]es, [e]dit or [n]o", default="y").strip().lower()
+        if choice in ("y", "yes"):
+            return words
+        if choice in ("n", "no"):
+            return None
+        if choice in ("e", "edit"):
+            return typer.prompt("New search words")
+
+
+@app.command()
+def search(
+    words: str = typer.Argument(..., help="What to search for."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Send without asking."),
+    language: Optional[str] = typer.Option(None, help="Wikipedia language, e.g. en or hi."),
+    config: Optional[Path] = typer.Option(None, help="Settings file to use."),
+):
+    """Search Wikipedia and show the best-matching passages. Uses no model."""
+    try:
+        s = Settings.load(config, language=language, approval="auto" if yes else None)
+        with Searcher(s, ask_in_terminal) as searcher:
+            found = searcher.search(words)
+    except (SettingsError, SearchError) as e:
+        typer.echo(f"Problem: {e}", err=True)
+        raise typer.Exit(1)
+    if found is None:
+        typer.echo("Cancelled. Nothing was sent.")
+        return
+    if not found:
+        typer.echo("Nothing relevant was found.")
+        return
+    for i, p in enumerate(found, 1):
+        typer.echo(f"\n[{i}] {p.title}" + (f" > {p.section}" if p.section else ""))
+        typer.echo(f"{p.url}\n{p.text}")
 
 
 @app.command()

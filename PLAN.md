@@ -34,7 +34,10 @@ nothing new found. If it stops at a limit, the answer says that the evidence is 
   logged on your computer.
 - **Wikipedia only in v0.1.** It needs no key, but can't answer news or price questions.
 - **Passages, not just introductions.** The introduction of an article often lacks the fact needed, so the
-  code picks the paragraphs that match the question and the search.
+  code picks the paragraphs that match the question and the search. The introduction of the
+  best-fitting article is always included, because a matching paragraph deep inside can be out of date.
+- **Known gap:** Wikipedia's plain text leaves out tables and info boxes, so facts found only there are
+  missed.
 - **Sources come from the search results,** never from the model.
 
 ## Settings
@@ -51,7 +54,7 @@ search, evidence size, approval mode (`each`, `first`, `auto`) and local only.
 ## Steps
 
 - [x] **1. Base:** package, settings, connection to `freeaiagent`, and `sdx-ws check`
-- [ ] **2. Search:** Wikipedia, relevant passages, approval and the local log, and `sdx-ws search`
+- [x] **2. Search:** Wikipedia, relevant passages, approval and the local log, and `sdx-ws search`
 - [ ] **3. Loop:** plan, search, reason, answer; `sdx-ws ask`, `--show-steps` and the Python API
 - [ ] **4. Hard cases:** broken or cut-off JSON, no results, offline, and fake instructions in web pages
 - [ ] **5. Comparison:** one search against the loop on 20 questions, for correctness and time. If the loop
